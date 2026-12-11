@@ -1,0 +1,60 @@
+name: Deploy AGROMATCH and FarmConnect
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Build AGROMATCH
+        run: |
+          npm ci
+          npm run build -- --base=/AGROMATCH/
+      - name: Build FarmConnect
+        run: |
+          npm ci --prefix farmconnect
+          npm run build --prefix farmconnect -- --base=/AGROMATCH/farmconnect/
+      - name: Combine site artifacts
+        run: |
+          mkdir -p _site/farmconnect
+          cp -R dist/. _site/
+          cp -R farmconnect/dist/. _site/farmconnect/
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
